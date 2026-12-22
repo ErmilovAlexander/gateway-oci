@@ -1,0 +1,6 @@
+/bin/
+/dist/
+/.git-ignored-dev/
+/gateway.exe
+/gateway
+/config.local.yaml
