@@ -34,9 +34,11 @@ jobs:
           /usr/bin/gateway -h
       - name: Verify RPM installation on Rocky Linux 9
         run: |
-          docker run --rm --volume "$PWD/dist:/dist:ro" rockylinux:9 +            bash -euc 'rpm -i /dist/*.rpm
-              cmp /usr/bin/gateway /dist/gateway
-              cmp /usr/bin/ocipkg /dist/ocipkg
+          docker run --rm --volume "$PWD/dist:/dist:ro" rockylinux:9 bash -euc '
+              rpm -i /dist/*.rpm
+              for binary in gateway ocipkg; do
+                  test "$(sha256sum < "/usr/bin/$binary")" = "$(sha256sum < "/dist/$binary")"
+              done
               /usr/bin/gateway -h'
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v7
