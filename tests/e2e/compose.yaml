@@ -1,0 +1,26 @@
+x-workspace:
+  volumes: &workspace
+    - ../../bin:/work:ro
+    - type: bind
+      source: ${OCIPKG_E2E_DIR}
+      target: /fixtures
+    - .:/scripts:ro
+services:
+  registry:
+    image: registry:3
+  gateway:
+    image: debian:bookworm-slim
+    network_mode: service:registry
+    volumes: *workspace
+    environment:
+      SMOKE_APT_PASSWORD: gateway-test
+      SMOKE_RPM_PASSWORD: gateway-test
+    command: ["/work/gateway-linux", "-config", "/fixtures/gateway.yaml"]
+  apt:
+    image: debian:bookworm-slim
+    network_mode: service:registry
+    volumes: *workspace
+  rpm:
+    image: rockylinux:9
+    network_mode: service:registry
+    volumes: *workspace

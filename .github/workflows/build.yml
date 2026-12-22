@@ -1,0 +1,86 @@
+name: Build Linux packages
+
+on:
+  push:
+    branches-ignore:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.26.x'
+      - name: Test Go code
+        run: go test ./...
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm
+      - name: Build Linux binaries, DEB and RPM
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == v* ]]; then
+            bash packaging/build-linux.sh "${GITHUB_REF_NAME#v}" 1
+          else
+            bash packaging/build-linux.sh 0.1.0 "$GITHUB_RUN_NUMBER"
+          fi
+      - name: Verify DEB installation
+        run: |
+          sudo dpkg -i dist/*.deb
+          cmp /usr/bin/gateway dist/gateway
+          cmp /usr/bin/ocipkg dist/ocipkg
+          /usr/bin/gateway -h
+      - name: Verify RPM installation on Rocky Linux 9
+        run: |
+          docker run --rm --volume "$PWD/dist:/dist:ro" rockylinux:9 bash -euc '
+              rpm -i /dist/*.rpm
+              for binary in gateway ocipkg; do
+                  test "$(sha256sum < "/usr/bin/$binary")" = "$(sha256sum < "/dist/$binary")"
+              done
+              /usr/bin/gateway -h'
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: gateway-oci-linux-amd64
+          path: |
+            dist/gateway
+            dist/ocipkg
+            dist/*.deb
+            dist/*.rpm
+            dist/SHA256SUMS
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: gateway-oci-linux-amd64
+          path: dist
+      - name: Verify release checksums
+        working-directory: dist
+        run: sha256sum -c SHA256SUMS
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        working-directory: dist
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes gateway ocipkg ./*.deb ./*.rpm SHA256SUMS

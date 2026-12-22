@@ -1,0 +1,33 @@
+server:
+  listen: "127.0.0.1:8080"
+  # For direct HTTPS set both paths. Behind an HTTPS ingress leave them unset.
+  # tlsCertFile: /etc/ocipkg/tls.crt
+  # tlsKeyFile: /etc/ocipkg/tls.key
+  maxFileBytes: 10737418240
+  concurrentDownloads: 4
+  downloadTimeout: 15m
+
+registries:
+  harbor:
+    endpoint: https://harbor.example.com
+    usernameEnv: HARBOR_USERNAME
+    passwordEnv: HARBOR_PASSWORD
+    # caFile: /etc/ocipkg/harbor-ca.pem
+
+repositories:
+  debian:
+    format: apt
+    registry: harbor
+    ociPath: linux-packages/apt/bookworm
+    access: basic
+    basicUser: apt-reader
+    passwordEnv: OCIPKG_APT_PASSWORD
+    snapshot: "" # Set to the digest returned by ocipkg publish.
+  rocky:
+    format: rpm
+    registry: harbor
+    ociPath: linux-packages/rpm/el9
+    access: basic
+    basicUser: rpm-reader
+    passwordEnv: OCIPKG_RPM_PASSWORD
+    snapshot: ""

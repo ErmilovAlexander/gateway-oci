@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -ne 2 || ! $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || ! $2 =~ ^[1-9][0-9]*$ ]]; then
+    echo "Usage: $0 MAJOR.MINOR.PATCH BUILD_NUMBER" >&2
+    exit 2
+fi
+
+version=$1
+release=$2
+name=oci-package-gateway
+cd "$(dirname "$0")/.."
+output="$PWD/dist"
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+
+mkdir -p "$output"
+export GOOS=linux GOARCH=amd64 CGO_ENABLED=0
+go build -trimpath -ldflags '-s -w' -o "$output/gateway" ./cmd/gateway
+go build -trimpath -ldflags '-s -w' -o "$output/ocipkg" ./cmd/ocipkg
+
+staging="$work/deb"
+mkdir -p "$staging/DEBIAN"
+install -Dm755 "$output/gateway" "$staging/usr/bin/gateway"
+install -Dm755 "$output/ocipkg" "$staging/usr/bin/ocipkg"
+install -Dm644 config/example.yaml "$staging/usr/share/doc/$name/config.example.yaml"
+install -Dm644 LICENSE "$staging/usr/share/doc/$name/copyright"
+cat > "$staging/DEBIAN/control" <<EOF
+Package: $name
+Version: $version-$release
+Section: net
+Priority: optional
+Architecture: amd64
+Maintainer: OCI Package Gateway contributors <ErmilovAlexander@users.noreply.github.com>
+Depends: ca-certificates
+Description: Native APT and DNF gateway for OCI registries
+ Gateway serves signed Linux package repository snapshots from an OCI
+ registry. The ocipkg command publishes prepared repository trees.
+EOF
+printf -v deb '%s_%s-%s_amd64.deb' "$name" "$version" "$release"
+dpkg-deb --root-owner-group --build "$staging" "$output/$deb"
+
+rpmroot="$work/rpm"
+mkdir -p "$rpmroot"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
+install -m755 "$output/gateway" "$output/ocipkg" "$rpmroot/SOURCES/"
+install -m644 config/example.yaml "$rpmroot/SOURCES/config.example.yaml"
+install -m644 LICENSE "$rpmroot/SOURCES/LICENSE"
+rpmbuild -bb --target x86_64 \
+    --define "_topdir $rpmroot" \
+    --define "gateway_version $version" \
+    --define "gateway_release $release" \
+    packaging/oci-package-gateway.spec
+rpm="$name-$version-$release.x86_64.rpm"
+install -m644 "$rpmroot/RPMS/x86_64/$rpm" "$output/$rpm"
+
+cd "$output"
+sha256sum gateway ocipkg "$deb" "$rpm" > SHA256SUMS
