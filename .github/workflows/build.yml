@@ -2,6 +2,10 @@ name: Build Linux packages
 
 on:
   push:
+    branches-ignore:
+      - main
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 permissions:
@@ -9,6 +13,7 @@ permissions:
 
 jobs:
   build:
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
