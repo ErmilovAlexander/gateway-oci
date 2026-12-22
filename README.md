@@ -31,7 +31,7 @@ bin/gateway -config config.local.yaml
 
 ## Артефакты GitHub Actions
 
-[Build Linux packages](https://github.com/ErmilovAlexander/gateway-oci/actions/workflows/build.yml) запускается при push. В разделе **Artifacts** успешного запуска доступен архив `gateway-oci-linux-amd64` с файлами `gateway`, `ocipkg`, DEB, RPM и `SHA256SUMS`. Номер запуска Actions входит в версию пакета. После распаковки проверьте файлы командой `sha256sum -c SHA256SUMS`. Для запуска бинарников напрямую выполните `chmod +x gateway ocipkg`.
+[Build Linux packages](https://github.com/ErmilovAlexander/gateway-oci/actions/workflows/build.yml) запускается при push. В разделе **Artifacts** успешного запуска доступен архив `gateway-oci-linux-amd64` с файлами `gateway`, `ocipkg`, DEB, RPM и `SHA256SUMS`. Обычные сборки используют номер запуска Actions в версии пакета. Push тега вида `v1.0.0` задаёт версию пакетов из тега и публикует эти файлы в [GitHub Releases](https://github.com/ErmilovAlexander/gateway-oci/releases) после проверки установки. Проверьте скачанные файлы командой `sha256sum -c SHA256SUMS`. Для запуска бинарников напрямую выполните `chmod +x gateway ocipkg`.
 
 На Debian или Ubuntu установите пакет через `sudo apt install ./oci-package-gateway_*_amd64.deb`. На Rocky Linux или другом совместимом дистрибутиве используйте `sudo dnf install ./oci-package-gateway-*.x86_64.rpm`. Оба пакета устанавливают `/usr/bin/gateway`, `/usr/bin/ocipkg` и пример конфигурации в `/usr/share/doc/oci-package-gateway/`. Создайте рабочую конфигурацию из примера и передайте её через `gateway -config /путь/к/config.yaml`.
 
