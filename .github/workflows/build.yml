@@ -31,10 +31,13 @@ jobs:
           sudo apt-get install -y --no-install-recommends rpm
       - name: Build Linux binaries, DEB and RPM
         run: |
-          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == v* ]]; then
-            bash packaging/build-linux.sh "${GITHUB_REF_NAME#v}" 1
-          else
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
             bash packaging/build-linux.sh 0.1.0 "$GITHUB_RUN_NUMBER"
+          elif [[ "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-([1-9][0-9]*))?$ ]]; then
+            bash packaging/build-linux.sh "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]:-1}"
+          else
+            printf 'Expected a tag like v1.0.3 or v1.0.3-2, got %s\n' "$GITHUB_REF_NAME" >&2
+            exit 2
           fi
       - name: Verify DEB installation
         run: |
@@ -129,4 +132,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
         working-directory: dist
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes gateway ocipkg ./*.deb ./*.rpm SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --latest --generate-notes gateway ocipkg ./*.deb ./*.rpm SHA256SUMS

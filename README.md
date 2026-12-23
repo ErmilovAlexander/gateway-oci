@@ -31,7 +31,7 @@ bin/gateway -config config.local.yaml
 
 ## Артефакты GitHub Actions
 
-[Build Linux packages](https://github.com/ErmilovAlexander/gateway-oci/actions/workflows/build.yml) собирает пакеты при push в рабочие ветки и при push релизных тегов. Ветка `main` исключена из сборки. В разделе **Artifacts** успешного запуска доступен архив `gateway-oci-linux-amd64` с файлами `gateway`, `ocipkg`, DEB, RPM и `SHA256SUMS`. Обычные сборки используют номер запуска Actions в версии пакета. Push тега вида `v1.0.0` задаёт версию пакетов из тега и публикует эти файлы в [GitHub Releases](https://github.com/ErmilovAlexander/gateway-oci/releases) после проверки установки. Проверьте скачанные файлы командой `sha256sum -c SHA256SUMS`. Для запуска бинарников напрямую выполните `chmod +x gateway ocipkg`.
+[Build Linux packages](https://github.com/ErmilovAlexander/gateway-oci/actions/workflows/build.yml) собирает пакеты при push в рабочие ветки и при push релизных тегов. Ветка `main` исключена из сборки. В разделе **Artifacts** успешного запуска доступен архив `gateway-oci-linux-amd64` с файлами `gateway`, `ocipkg`, DEB, RPM и `SHA256SUMS`. Обычные сборки используют номер запуска Actions в версии пакета. Тег вида `v1.0.3` даёт пакетам версию `1.0.3-1`. Тег `v1.0.3-2` даёт пакетам версию `1.0.3-2`, а бинарники показывают `1.0.3`. После проверки установки файлы публикуются в [GitHub Releases](https://github.com/ErmilovAlexander/gateway-oci/releases). Проверьте скачанные файлы командой `sha256sum -c SHA256SUMS`. Для запуска бинарников напрямую выполните `chmod +x gateway ocipkg`.
 
 ## Установка и запуск сервиса
 

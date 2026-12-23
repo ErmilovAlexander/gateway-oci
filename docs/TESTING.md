@@ -7,7 +7,7 @@
 APT / DNF → HTTPS Gateway → OCI-манифест и файлы из Harbor
 ```
 
-В инструкции используется релиз [v1.0.3 для Linux x86-64](https://github.com/ErmilovAlexander/gateway-oci/releases/tag/v1.0.3). Каждый репозиторий публикуется как готовое подписанное дерево. Gateway открывает конкретный снимок по OCI digest из конфигурации. Доступ клиентов в примере проверяется через Basic на Gateway. У Gateway и издателя отдельные учётные данные Harbor. Для публикации отдельных пакетов используйте [режим автоматической индексации](../README.md#автоиндексация-отдельных-пакетов-из-harbor).
+В инструкции используется релиз [1.0.3-2 для Linux x86-64](https://github.com/ErmilovAlexander/gateway-oci/releases/tag/v1.0.3-2). Каждый репозиторий публикуется как готовое подписанное дерево. Gateway открывает конкретный снимок по OCI digest из конфигурации. Доступ клиентов в примере проверяется через Basic на Gateway. У Gateway и издателя отдельные учётные данные Harbor. Для публикации отдельных пакетов используйте [режим автоматической индексации](../README.md#автоиндексация-отдельных-пакетов-из-harbor).
 
 ## Установка и проверка на Linux без Docker
 
@@ -18,11 +18,11 @@ Gateway запускается как обычный Linux-процесс. Ес�
 1. Скачайте пакет Gateway из релиза. На Debian или Ubuntu установите DEB, а на Rocky Linux — RPM. Выберите команду для своей ОС.
 
    ```bash
-   sudo apt install ./oci-package-gateway_1.0.3-1_amd64.deb
+   sudo apt install ./oci-package-gateway_1.0.3-2_amd64.deb
    ```
 
    ```bash
-   sudo dnf install ./oci-package-gateway-1.0.3-1.x86_64.rpm
+   sudo dnf install ./oci-package-gateway-1.0.3-2.x86_64.rpm
    ```
 
    В обоих случаях доступны команды `gateway` и `ocipkg`. Можно также скачать одноимённые бинарники, выполнить `chmod +x gateway ocipkg` и запускать их напрямую.
@@ -96,7 +96,7 @@ REPO=ErmilovAlexander/gateway-oci
 LAB=$(mktemp -d)
 mkdir -p "$LAB/release" "$LAB/fixtures"
 
-gh release download v1.0.3 --repo "$REPO" --dir "$LAB/release" \
+gh release download v1.0.3-2 --repo "$REPO" --dir "$LAB/release" \
   --pattern gateway --pattern ocipkg --pattern '*.deb' --pattern '*.rpm' \
   --pattern SHA256SUMS
 
@@ -110,7 +110,7 @@ chmod +x "$LAB/release/gateway" "$LAB/release/ocipkg"
 Чтобы отдельно проверить установщик самого Gateway на Debian или Ubuntu, выполните команды на чистой машине или VM с загруженными файлами из того же релиза.
 
 ```bash
-sudo apt install "$LAB/release/oci-package-gateway_1.0.3-1_amd64.deb"
+sudo apt install "$LAB/release/oci-package-gateway_1.0.3-2_amd64.deb"
 dpkg-query -W oci-package-gateway
 cmp /usr/bin/gateway "$LAB/release/gateway"
 cmp /usr/bin/ocipkg "$LAB/release/ocipkg"
@@ -121,7 +121,7 @@ cmp /usr/bin/ocipkg "$LAB/release/ocipkg"
 ```bash
 docker run --rm --mount "type=bind,source=$LAB/release,target=/release,readonly" \
   rockylinux:9 bash -euc '
-    dnf -y install /release/oci-package-gateway-1.0.3-1.x86_64.rpm
+    dnf -y install /release/oci-package-gateway-1.0.3-2.x86_64.rpm
     rpm -q oci-package-gateway
     for binary in gateway ocipkg; do
       test "$(sha256sum < "/usr/bin/$binary")" = "$(sha256sum < "/release/$binary")"
@@ -137,7 +137,7 @@ docker run --rm --mount "type=bind,source=$LAB/release,target=/release,readonly"
 Возьмите тестовые сценарии из того же тега и запустите режим `build`.
 
 ```bash
-gh repo clone "$REPO" "$LAB/source" -- --branch v1.0.3 --single-branch
+gh repo clone "$REPO" "$LAB/source" -- --branch v1.0.3-2 --single-branch
 SCRIPTS="$LAB/source/tests/e2e"
 FIXTURES="$LAB/fixtures"
 
