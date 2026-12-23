@@ -22,6 +22,12 @@ var version = "dev"
 func main() {
 	filename := flag.String("config", config.DefaultPath, "YAML configuration")
 	printVersion := flag.Bool("version", false, "show Gateway version")
+	flag.Usage = printHelp
+	if len(os.Args) == 2 && os.Args[1] == "help" {
+		flag.CommandLine.SetOutput(os.Stdout)
+		flag.Usage()
+		return
+	}
 	flag.Parse()
 	if *printVersion {
 		fmt.Println(version)

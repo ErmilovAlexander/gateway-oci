@@ -28,6 +28,7 @@ install -Dm644 config/auto-index.example.yaml "$staging/usr/share/doc/$name/auto
 install -Dm644 LICENSE "$staging/usr/share/doc/$name/copyright"
 install -Dm644 config/auto-index.example.yaml "$staging/etc/ocipkg/auto-index.example.yaml"
 install -m644 config/example.yaml "$staging/etc/ocipkg/snapshot.example.yaml"
+install -m644 config/ocipkg-harbor.{list,repo}.example "$staging/etc/ocipkg/"
 install -m644 packaging/systemd/gateway.env.example "$staging/etc/ocipkg/gateway.env.example"
 install -Dm644 packaging/systemd/ocipkg-gateway.service "$staging/usr/lib/systemd/system/ocipkg-gateway.service"
 install -Dm644 packaging/systemd/ocipkg.sysusers "$staging/usr/lib/sysusers.d/ocipkg.conf"
@@ -54,6 +55,7 @@ mkdir -p "$rpmroot"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
 install -m755 "$output/gateway" "$output/ocipkg" "$rpmroot/SOURCES/"
 install -m644 config/example.yaml "$rpmroot/SOURCES/config.example.yaml"
 install -m644 config/auto-index.example.yaml "$rpmroot/SOURCES/auto-index.example.yaml"
+install -m644 config/ocipkg-harbor.{list,repo}.example "$rpmroot/SOURCES/"
 install -m644 LICENSE "$rpmroot/SOURCES/LICENSE"
 install -m644 packaging/systemd/* "$rpmroot/SOURCES/"
 rpmbuild -bb --target x86_64 \

@@ -21,4 +21,10 @@ if [ "$1" = configure ]; then
         fi
         deb-systemd-invoke "$action" "$unit" >/dev/null || true
     fi
+
+    if [ ! -s /etc/ocipkg/gateway.yaml ]; then
+        printf '%s\n' 'Create /etc/ocipkg/gateway.yaml from an example before starting ocipkg-gateway.service.'
+    fi
+    printf '%s\n' 'Gateway, APT and DNF configuration examples are in /etc/ocipkg/.' \
+        'Run gateway --help for setup and client instructions.'
 fi

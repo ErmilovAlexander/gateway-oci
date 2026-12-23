@@ -44,10 +44,15 @@ jobs:
           version="$(dpkg-deb -f dist/*.deb Version)"
           test "$(/usr/bin/gateway --version)" = "${version%-*}"
           test "$(/usr/bin/ocipkg --version)" = "${version%-*}"
-          /usr/bin/gateway -h 2>&1 | grep -F /etc/ocipkg/gateway.yaml
+          help="$(/usr/bin/gateway help)"
+          grep -F /etc/ocipkg/gateway.yaml <<< "$help"
+          grep -F /etc/ocipkg/ocipkg-harbor.list.example <<< "$help"
+          grep -F /etc/ocipkg/ocipkg-harbor.repo.example <<< "$help"
           test -s /etc/ocipkg/auto-index.example.yaml
           test -s /etc/ocipkg/snapshot.example.yaml
           test -s /etc/ocipkg/gateway.env.example
+          cmp config/ocipkg-harbor.list.example /etc/ocipkg/ocipkg-harbor.list.example
+          cmp config/ocipkg-harbor.repo.example /etc/ocipkg/ocipkg-harbor.repo.example
           test ! -e /etc/ocipkg/gateway.yaml
           getent passwd ocipkg
           systemctl --root=/ is-enabled --quiet ocipkg-gateway.service
@@ -81,6 +86,8 @@ jobs:
               test -s /etc/ocipkg/auto-index.example.yaml
               test -s /etc/ocipkg/snapshot.example.yaml
               test -s /etc/ocipkg/gateway.env.example
+              test -s /etc/ocipkg/ocipkg-harbor.list.example
+              test -s /etc/ocipkg/ocipkg-harbor.repo.example
               test ! -e /etc/ocipkg/gateway.yaml
               getent passwd ocipkg
               systemctl --root=/ is-enabled --quiet ocipkg-gateway.service

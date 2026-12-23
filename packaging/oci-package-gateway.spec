@@ -16,6 +16,8 @@ Source6:        ocipkg.sysusers
 Source7:        ocipkg.tmpfiles
 Source8:        80-ocipkg-gateway.preset
 Source9:        gateway.env.example
+Source10:       ocipkg-harbor.list.example
+Source11:       ocipkg-harbor.repo.example
 
 # Preserve the exact bytes of the binaries that GitHub uploads separately.
 %global __os_install_post %{nil}
@@ -35,6 +37,8 @@ install -Dm644 %{SOURCE4} %{buildroot}%{_docdir}/%{name}/auto-index.example.yaml
 install -Dm644 %{SOURCE4} %{buildroot}%{_sysconfdir}/ocipkg/auto-index.example.yaml
 install -Dm644 %{SOURCE2} %{buildroot}%{_sysconfdir}/ocipkg/snapshot.example.yaml
 install -Dm644 %{SOURCE9} %{buildroot}%{_sysconfdir}/ocipkg/gateway.env.example
+install -Dm644 %{SOURCE10} %{buildroot}%{_sysconfdir}/ocipkg/ocipkg-harbor.list.example
+install -Dm644 %{SOURCE11} %{buildroot}%{_sysconfdir}/ocipkg/ocipkg-harbor.repo.example
 install -Dm644 %{SOURCE5} %{buildroot}%{_prefix}/lib/systemd/system/ocipkg-gateway.service
 install -Dm644 %{SOURCE6} %{buildroot}%{_prefix}/lib/sysusers.d/ocipkg.conf
 install -Dm644 %{SOURCE7} %{buildroot}%{_prefix}/lib/tmpfiles.d/ocipkg.conf
@@ -59,6 +63,12 @@ if [ -d /run/systemd/system ]; then
         systemctl start "$unit" || :
     fi
 fi
+
+if [ ! -s /etc/ocipkg/gateway.yaml ]; then
+    printf '%s\n' 'Create /etc/ocipkg/gateway.yaml from an example before starting ocipkg-gateway.service.'
+fi
+printf '%s\n' 'Gateway, APT and DNF configuration examples are in /etc/ocipkg/.' \
+    'Run gateway --help for setup and client instructions.'
 
 %preun
 if [ "$1" -eq 0 ]; then

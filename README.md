@@ -94,6 +94,15 @@ gateway -config config.local.yaml
 
 ## Подключение на Linux
 
+Начиная с v1.0.3, DEB и RPM кладут в `/etc/ocipkg/` готовые примеры для локального Gateway на `127.0.0.1:8080`. Команды экспорта публичного ключа и подключения клиента доступны в `gateway --help` и `gateway help`.
+
+| Система | Пример в пакете | Путь после подключения |
+|---|---|---|
+| Debian 12 amd64 | `/etc/ocipkg/ocipkg-harbor.list.example` | `/etc/apt/sources.list.d/ocipkg-harbor.list` |
+| Rocky Linux 9 | `/etc/ocipkg/ocipkg-harbor.repo.example` | `/etc/yum.repos.d/ocipkg-harbor.repo` |
+
+Для APT используйте публичный ключ подписи индекса в `/usr/share/keyrings/ocipkg-harbor.gpg`. Для DNF поместите его в `/etc/pki/rpm-gpg/OCIPKG-LOCAL`. Пример DNF также указывает штатный ключ Rocky Linux для подписей RPM. Перед копированием примера на другой хост измените URL на HTTPS-адрес Gateway. Подставьте имя репозитория и дистрибутив из вашего `gateway.yaml`, если они отличаются от примера.
+
 Добавьте источник APT в `/etc/apt/sources.list.d/company.list`.
 
 ```text
