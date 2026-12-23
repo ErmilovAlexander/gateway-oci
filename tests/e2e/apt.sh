@@ -11,6 +11,7 @@ if [ "$1" = install ]; then
     set -- -o Dir::Etc::sourcelist=/tmp/ocipkg.list -o Dir::Etc::sourceparts=- \
         -o Acquire::https::CAInfo=/fixtures/gateway.crt -o Acquire::Retries=3
     apt-get "$@" -o Acquire::By-Hash=force update
+    LC_ALL=C apt "$@" search '^ocipkg-smoke-deb$' | grep -q '^ocipkg-smoke-deb/'
     apt-get "$@" install -y --no-install-recommends ocipkg-smoke-deb
     dpkg-query -W ocipkg-smoke-deb-dependency
     test "$(cat /usr/share/ocipkg-smoke-deb/value)" = 'installed by APT'

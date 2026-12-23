@@ -16,6 +16,14 @@ services:
       SMOKE_APT_PASSWORD: gateway-test
       SMOKE_RPM_PASSWORD: gateway-test
     command: ["/work/gateway-linux", "-config", "/fixtures/gateway.yaml"]
+  gateway-auto:
+    image: debian:bookworm-slim
+    network_mode: service:registry
+    volumes: *workspace
+    environment:
+      SMOKE_APT_PASSWORD: gateway-test
+      SMOKE_RPM_PASSWORD: gateway-test
+    command: ["sh", "/scripts/auto-index.sh"]
   apt:
     image: debian:bookworm-slim
     network_mode: service:registry

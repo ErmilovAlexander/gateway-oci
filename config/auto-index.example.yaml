@@ -1,0 +1,35 @@
+server:
+  listen: "127.0.0.1:8080"
+  # Reserve space for indexes and concurrent client downloads.
+  stagingDir: /var/cache/ocipkg
+
+registries:
+  harbor:
+    endpoint: https://harbor.example.com
+    usernameEnv: HARBOR_USERNAME
+    passwordEnv: HARBOR_PASSWORD
+    # caFile: /etc/ocipkg/harbor-ca.crt
+
+repositories:
+  debian:
+    format: apt
+    registry: harbor
+    ociPath: linux-packages/packages/deb/bookworm
+    access: public
+    autoIndex:
+      distribution: bookworm
+      architecture: amd64
+      gpgHome: /var/lib/ocipkg/gnupg
+      signingKey: REPLACE_WITH_SIGNING_KEY_FINGERPRINT
+      interval: 1m
+  rocky:
+    format: rpm
+    registry: harbor
+    ociPath: linux-packages/packages/rpm/el9
+    access: public
+    autoIndex:
+      distribution: el9
+      architecture: x86_64
+      gpgHome: /var/lib/ocipkg/gnupg
+      signingKey: REPLACE_WITH_SIGNING_KEY_FINGERPRINT
+      interval: 1m

@@ -35,13 +35,22 @@ type Registry struct {
 }
 
 type Repository struct {
-	Format      string `yaml:"format"`
-	Registry    string `yaml:"registry"`
-	OCIPath     string `yaml:"ociPath"`
-	Snapshot    string `yaml:"snapshot"`
-	Access      string `yaml:"access"`
-	BasicUser   string `yaml:"basicUser"`
-	PasswordEnv string `yaml:"passwordEnv"`
+	Format      string     `yaml:"format"`
+	Registry    string     `yaml:"registry"`
+	OCIPath     string     `yaml:"ociPath"`
+	Snapshot    string     `yaml:"snapshot"`
+	Access      string     `yaml:"access"`
+	BasicUser   string     `yaml:"basicUser"`
+	PasswordEnv string     `yaml:"passwordEnv"`
+	AutoIndex   *AutoIndex `yaml:"autoIndex"`
+}
+
+type AutoIndex struct {
+	Distribution string        `yaml:"distribution"`
+	Architecture string        `yaml:"architecture"`
+	SigningKey   string        `yaml:"signingKey"`
+	GPGHome      string        `yaml:"gpgHome"`
+	Interval     time.Duration `yaml:"interval"`
 }
 
 var repoName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)

@@ -17,6 +17,7 @@ EOF
     mkdir -p /tmp/ocipkg-yum.repos.d
     mv /tmp/ocipkg.repo /tmp/ocipkg-yum.repos.d/
     dnf -y --setopt=reposdir=/tmp/ocipkg-yum.repos.d --refresh makecache
+    LC_ALL=C dnf --setopt=reposdir=/tmp/ocipkg-yum.repos.d search ocipkg-smoke-rpm | grep -q '^ocipkg-smoke-rpm.noarch'
     dnf -y --setopt=reposdir=/tmp/ocipkg-yum.repos.d install ocipkg-smoke-rpm
     rpm -q ocipkg-smoke-rpm-dependency
     test "$(cat /usr/share/ocipkg-smoke-rpm/value)" = 'installed by DNF'

@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"flag"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -16,9 +17,16 @@ import (
 	"ocipkg.local/gateway/internal/gateway"
 )
 
+var version = "dev"
+
 func main() {
 	filename := flag.String("config", "config.yaml", "YAML configuration")
+	printVersion := flag.Bool("version", false, "show Gateway version")
 	flag.Parse()
+	if *printVersion {
+		fmt.Println(version)
+		return
+	}
 	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
@@ -37,6 +45,16 @@ func run(ctx context.Context, filename string, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	indexContext, stopIndexers := context.WithCancel(context.Background())
+	indexersStopped := make(chan struct{})
+	go func() {
+		defer close(indexersStopped)
+		gw.RunIndexers(indexContext)
+	}()
+	defer func() {
+		stopIndexers()
+		<-indexersStopped
+	}()
 	server := &http.Server{
 		Addr:              cfg.Server.Listen,
 		Handler:           gw.Handler(),

@@ -6,20 +6,25 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
+	spec "github.com/opencontainers/image-spec/specs-go/v1"
 	"ocipkg.local/gateway/internal/config"
+	"ocipkg.local/gateway/internal/indexer"
 	"ocipkg.local/gateway/internal/registry"
 	"ocipkg.local/gateway/internal/snapshot"
 )
 
 type repository struct {
 	snapshot *snapshot.Snapshot
+	index    *indexer.Index
 	public   bool
 	username [sha256.Size]byte
 	password [sha256.Size]byte
@@ -52,11 +57,19 @@ func New(cfg config.Config, logger *slog.Logger) (*Gateway, error) {
 		if err != nil {
 			return nil, fmt.Errorf("repository %q: %w", name, err)
 		}
-		snap, err := snapshot.New(remote, settings.Snapshot, settings.Format, cfg.Server.MaxFileBytes)
+		var entry repository
+		if settings.AutoIndex != nil {
+			if settings.Snapshot != "" {
+				return nil, fmt.Errorf("repository %q cannot specify both snapshot and autoIndex", name)
+			}
+			entry.index, err = indexer.New(remote, settings.Format, cfg.Server.StagingDir,
+				cfg.Server.MaxFileBytes, *settings.AutoIndex)
+		} else {
+			entry.snapshot, err = snapshot.New(remote, settings.Snapshot, settings.Format, cfg.Server.MaxFileBytes)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("repository %q: %w", name, err)
 		}
-		entry := repository{snapshot: snap}
 		switch settings.Access {
 		case "public":
 			if settings.BasicUser != "" || settings.PasswordEnv != "" {
@@ -78,6 +91,17 @@ func New(cfg config.Config, logger *slog.Logger) (*Gateway, error) {
 	return g, nil
 }
 
+// RunIndexers reconciles automatic repositories until ctx is canceled.
+func (g *Gateway) RunIndexers(ctx context.Context) {
+	var workers sync.WaitGroup
+	for name, repo := range g.repositories {
+		if repo.index != nil {
+			workers.Go(func() { repo.index.Run(ctx, g.logger, name) })
+		}
+	}
+	workers.Wait()
+}
+
 func (g *Gateway) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -92,6 +116,13 @@ func (g *Gateway) ready(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	for name, repo := range g.repositories {
+		if repo.index != nil {
+			if !repo.index.Ready() {
+				http.Error(w, "repository index not ready", http.StatusServiceUnavailable)
+				return
+			}
+			continue
+		}
 		if err := repo.snapshot.Check(ctx); err != nil {
 			g.logger.Warn("snapshot unavailable", "repository", name)
 			http.Error(w, "repository snapshot unavailable", http.StatusServiceUnavailable)
@@ -125,6 +156,10 @@ func (g *Gateway) serveFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filename := r.PathValue("file")
+	if repo.index != nil {
+		g.serveIndexedFile(ctx, w, r, name, filename, repo.index)
+		return
+	}
 	desc, err := repo.snapshot.Lookup(ctx, filename)
 	if errors.Is(err, snapshot.ErrFileNotFound) {
 		http.NotFound(w, r)
@@ -133,6 +168,17 @@ func (g *Gateway) serveFile(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		g.logger.Warn("snapshot lookup failed", "repository", name)
 		http.Error(w, "repository snapshot unavailable", http.StatusBadGateway)
+		return
+	}
+	g.serveBlob(ctx, w, r, name, filename, desc, repo.snapshot.CopyVerified)
+}
+
+func (g *Gateway) serveBlob(ctx context.Context, w http.ResponseWriter, r *http.Request, name, filename string,
+	desc spec.Descriptor, fetch func(context.Context, spec.Descriptor, io.Writer) error,
+) {
+	if r.Method == http.MethodHead {
+		// ServeContent only seeks for HEAD, since both media type and size are known.
+		serveContent(w, r, filename, desc.MediaType, desc.Digest.String(), io.NewSectionReader(nil, 0, desc.Size))
 		return
 	}
 	file, err := os.CreateTemp(g.server.StagingDir, "ocipkg-blob-*")
@@ -147,7 +193,7 @@ func (g *Gateway) serveFile(w http.ResponseWriter, r *http.Request) {
 			g.logger.Warn("cannot remove staging file", "repository", name)
 		}
 	}()
-	if err := repo.snapshot.CopyVerified(ctx, desc, file); err != nil {
+	if err := fetch(ctx, desc, file); err != nil {
 		g.logger.Warn("blob fetch or verification failed", "repository", name, "digest", desc.Digest)
 		http.Error(w, "package repository content unavailable", http.StatusBadGateway)
 		return
@@ -156,9 +202,31 @@ func (g *Gateway) serveFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "cannot read staged content", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", desc.MediaType)
+	serveContent(w, r, filename, desc.MediaType, desc.Digest.String(), file)
+}
+
+func (g *Gateway) serveIndexedFile(ctx context.Context, w http.ResponseWriter, r *http.Request, name, filename string, index *indexer.Index) {
+	file, desc, err := index.Open(filename)
+	switch {
+	case errors.Is(err, snapshot.ErrFileNotFound):
+		http.NotFound(w, r)
+	case errors.Is(err, indexer.ErrNotReady):
+		http.Error(w, "repository index not ready", http.StatusServiceUnavailable)
+	case err != nil:
+		g.logger.Warn("indexed file is unavailable", "file", filename)
+		http.Error(w, "indexed file unavailable", http.StatusBadGateway)
+	case file == nil:
+		g.serveBlob(ctx, w, r, name, filename, desc, index.CopyPackage)
+	default:
+		defer file.Close()
+		serveContent(w, r, filename, desc.MediaType, desc.Digest.String(), file)
+	}
+}
+
+func serveContent(w http.ResponseWriter, r *http.Request, filename, mediaType, digest string, file io.ReadSeeker) {
+	w.Header().Set("Content-Type", mediaType)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("ETag", `"`+desc.Digest.String()+`"`)
+	w.Header().Set("ETag", `"`+digest+`"`)
 	http.ServeContent(w, r, path.Base(filename), time.Time{}, file)
 }
 

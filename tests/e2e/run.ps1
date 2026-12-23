@@ -1,4 +1,4 @@
-param([string]$Go = 'go')
+param([string]$Go = 'go', [switch]$AutoIndex)
 
 $ErrorActionPreference = 'Stop'
 $workspace = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -29,7 +29,15 @@ try {
     Invoke-Compose run --rm apt sh /scripts/apt.sh build
     Invoke-Compose run --rm rpm sh /scripts/rpm.sh build
 
-    $yaml = @'
+    if ($AutoIndex) {
+        Invoke-Compose up -d gateway-auto
+        $marker = Join-Path $output 'auto-ready'
+        for ($i = 0; $i -lt 180 -and -not (Test-Path -LiteralPath $marker); $i++) {
+            Start-Sleep -Seconds 1
+        }
+        if (-not (Test-Path -LiteralPath $marker)) { throw 'Automatic indexes were not refreshed in time' }
+    } else {
+        $yaml = @'
 server:
   listen: "127.0.0.1:8080"
   tlsCertFile: /fixtures/gateway.crt
@@ -55,17 +63,18 @@ repositories:
     passwordEnv: SMOKE_RPM_PASSWORD
     snapshot: RPM_DIGEST
 '@
-    $config = Join-Path $output 'gateway.yaml'
-    Set-Content -LiteralPath $config -Value $yaml -Encoding utf8NoBOM
-    $apt = Invoke-Compose run -T --rm apt /work/ocipkg-linux publish -config /fixtures/gateway.yaml -repo debian -dir /fixtures/deb | ConvertFrom-Json
-    $rpm = Invoke-Compose run -T --rm rpm /work/ocipkg-linux publish -config /fixtures/gateway.yaml -repo rocky -dir /fixtures/rpm | ConvertFrom-Json
-    Set-Content -LiteralPath $config -Value ($yaml.Replace('APT_DIGEST', $apt.digest).Replace('RPM_DIGEST', $rpm.digest)) -Encoding utf8NoBOM
-    Invoke-Compose up -d gateway
+        $config = Join-Path $output 'gateway.yaml'
+        Set-Content -LiteralPath $config -Value $yaml -Encoding utf8NoBOM
+        $apt = Invoke-Compose run -T --rm apt /work/ocipkg-linux publish -config /fixtures/gateway.yaml -repo debian -dir /fixtures/deb | ConvertFrom-Json
+        $rpm = Invoke-Compose run -T --rm rpm /work/ocipkg-linux publish -config /fixtures/gateway.yaml -repo rocky -dir /fixtures/rpm | ConvertFrom-Json
+        Set-Content -LiteralPath $config -Value ($yaml.Replace('APT_DIGEST', $apt.digest).Replace('RPM_DIGEST', $rpm.digest)) -Encoding utf8NoBOM
+        Invoke-Compose up -d gateway
+    }
     Invoke-Compose run --rm apt sh /scripts/apt.sh install
     Invoke-Compose run --rm rpm sh /scripts/rpm.sh install
 }
 catch {
-    & docker compose -p $project -f $compose logs --tail 30 gateway
+    & docker compose -p $project -f $compose logs --tail 50 gateway gateway-auto
     throw
 }
 finally {

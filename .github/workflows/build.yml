@@ -41,15 +41,18 @@ jobs:
           sudo dpkg -i dist/*.deb
           cmp /usr/bin/gateway dist/gateway
           cmp /usr/bin/ocipkg dist/ocipkg
-          /usr/bin/gateway -h
+          version="$(dpkg-deb -f dist/*.deb Version)"
+          test "$(/usr/bin/gateway --version)" = "${version%-*}"
+          test "$(/usr/bin/ocipkg --version)" = "${version%-*}"
       - name: Verify RPM installation on Rocky Linux 9
         run: |
           docker run --rm --volume "$PWD/dist:/dist:ro" rockylinux:9 bash -euc '
               rpm -i /dist/*.rpm
               for binary in gateway ocipkg; do
                   test "$(sha256sum < "/usr/bin/$binary")" = "$(sha256sum < "/dist/$binary")"
+                  test "$("/usr/bin/$binary" --version)" = "$(rpm -qp --qf "%{VERSION}" /dist/*.rpm)"
               done
-              /usr/bin/gateway -h'
+          '
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v7
         with:

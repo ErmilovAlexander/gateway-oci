@@ -16,14 +16,15 @@ trap 'rm -rf -- "$work"' EXIT
 
 mkdir -p "$output"
 export GOOS=linux GOARCH=amd64 CGO_ENABLED=0
-go build -trimpath -ldflags '-s -w' -o "$output/gateway" ./cmd/gateway
-go build -trimpath -ldflags '-s -w' -o "$output/ocipkg" ./cmd/ocipkg
+go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$output/gateway" ./cmd/gateway
+go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$output/ocipkg" ./cmd/ocipkg
 
 staging="$work/deb"
 mkdir -p "$staging/DEBIAN"
 install -Dm755 "$output/gateway" "$staging/usr/bin/gateway"
 install -Dm755 "$output/ocipkg" "$staging/usr/bin/ocipkg"
 install -Dm644 config/example.yaml "$staging/usr/share/doc/$name/config.example.yaml"
+install -Dm644 config/auto-index.example.yaml "$staging/usr/share/doc/$name/auto-index.example.yaml"
 install -Dm644 LICENSE "$staging/usr/share/doc/$name/copyright"
 cat > "$staging/DEBIAN/control" <<EOF
 Package: $name
@@ -34,8 +35,9 @@ Architecture: amd64
 Maintainer: OCI Package Gateway contributors <ErmilovAlexander@users.noreply.github.com>
 Depends: ca-certificates
 Description: Native APT and DNF gateway for OCI registries
- Gateway serves signed Linux package repository snapshots from an OCI
- registry. The ocipkg command publishes prepared repository trees.
+ Gateway serves signed package indexes and fetches RPM and DEB files
+ on demand from an OCI registry. The ocipkg command publishes packages
+ with metadata or prepared repository snapshots.
 EOF
 printf -v deb '%s_%s-%s_amd64.deb' "$name" "$version" "$release"
 dpkg-deb --root-owner-group --build "$staging" "$output/$deb"
@@ -44,6 +46,7 @@ rpmroot="$work/rpm"
 mkdir -p "$rpmroot"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
 install -m755 "$output/gateway" "$output/ocipkg" "$rpmroot/SOURCES/"
 install -m644 config/example.yaml "$rpmroot/SOURCES/config.example.yaml"
+install -m644 config/auto-index.example.yaml "$rpmroot/SOURCES/auto-index.example.yaml"
 install -m644 LICENSE "$rpmroot/SOURCES/LICENSE"
 rpmbuild -bb --target x86_64 \
     --define "_topdir $rpmroot" \
