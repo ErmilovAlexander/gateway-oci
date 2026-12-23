@@ -1,0 +1,24 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = configure ]; then
+    unit=ocipkg-gateway.service
+    systemd-sysusers /usr/lib/sysusers.d/ocipkg.conf
+    systemd-tmpfiles --create /usr/lib/tmpfiles.d/ocipkg.conf
+
+    deb-systemd-helper unmask "$unit" >/dev/null
+    if deb-systemd-helper --quiet was-enabled "$unit"; then
+        deb-systemd-helper enable "$unit" >/dev/null
+    else
+        deb-systemd-helper update-state "$unit" >/dev/null
+    fi
+
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || true
+        action=start
+        if [ -n "${2:-}" ]; then
+            action=restart
+        fi
+        deb-systemd-invoke "$action" "$unit" >/dev/null || true
+    fi
+fi

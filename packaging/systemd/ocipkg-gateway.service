@@ -1,0 +1,24 @@
+[Unit]
+Description=OCI Package Gateway
+Wants=network-online.target
+After=network-online.target
+ConditionFileNotEmpty=/etc/ocipkg/gateway.yaml
+
+[Service]
+User=ocipkg
+Group=ocipkg
+WorkingDirectory=/etc/ocipkg
+EnvironmentFile=-/etc/ocipkg/gateway.env
+Environment=TMPDIR=/var/cache/ocipkg
+ExecStart=/usr/bin/gateway
+Restart=on-failure
+RestartSec=5s
+StateDirectory=ocipkg
+StateDirectoryMode=0750
+CacheDirectory=ocipkg
+CacheDirectoryMode=0750
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

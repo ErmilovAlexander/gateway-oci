@@ -1,0 +1,2 @@
+d /var/lib/ocipkg 0750 ocipkg ocipkg -
+d /var/lib/ocipkg/gnupg 0700 ocipkg ocipkg -

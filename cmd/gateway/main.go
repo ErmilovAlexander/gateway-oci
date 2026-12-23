@@ -20,7 +20,7 @@ import (
 var version = "dev"
 
 func main() {
-	filename := flag.String("config", "config.yaml", "YAML configuration")
+	filename := flag.String("config", config.DefaultPath, "YAML configuration")
 	printVersion := flag.Bool("version", false, "show Gateway version")
 	flag.Parse()
 	if *printVersion {

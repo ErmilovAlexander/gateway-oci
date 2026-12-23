@@ -38,20 +38,53 @@ jobs:
           fi
       - name: Verify DEB installation
         run: |
-          sudo dpkg -i dist/*.deb
+          sudo apt-get install -y --no-install-recommends ./dist/*.deb
           cmp /usr/bin/gateway dist/gateway
           cmp /usr/bin/ocipkg dist/ocipkg
           version="$(dpkg-deb -f dist/*.deb Version)"
           test "$(/usr/bin/gateway --version)" = "${version%-*}"
           test "$(/usr/bin/ocipkg --version)" = "${version%-*}"
+          /usr/bin/gateway -h 2>&1 | grep -F /etc/ocipkg/gateway.yaml
+          test -s /etc/ocipkg/auto-index.example.yaml
+          test -s /etc/ocipkg/snapshot.example.yaml
+          test -s /etc/ocipkg/gateway.env.example
+          test ! -e /etc/ocipkg/gateway.yaml
+          getent passwd ocipkg
+          systemctl --root=/ is-enabled --quiet ocipkg-gateway.service
+          sudo systemd-analyze verify /usr/lib/systemd/system/ocipkg-gateway.service
+          sudo tee /etc/ocipkg/gateway.yaml >/dev/null <<'EOF'
+          server:
+            listen: "127.0.0.1:18080"
+          registries:
+            smoke:
+              endpoint: http://127.0.0.1:5000
+          repositories:
+            smoke:
+              format: rpm
+              registry: smoke
+              ociPath: smoke/packages
+              snapshot: sha256:0000000000000000000000000000000000000000000000000000000000000000
+              access: public
+          EOF
+          trap 'sudo systemctl stop ocipkg-gateway.service' EXIT
+          sudo systemctl start ocipkg-gateway.service
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:18080/healthz
       - name: Verify RPM installation on Rocky Linux 9
         run: |
           docker run --rm --volume "$PWD/dist:/dist:ro" rockylinux:9 bash -euc '
-              rpm -i /dist/*.rpm
+              dnf -y install /dist/*.rpm
               for binary in gateway ocipkg; do
                   test "$(sha256sum < "/usr/bin/$binary")" = "$(sha256sum < "/dist/$binary")"
                   test "$("/usr/bin/$binary" --version)" = "$(rpm -qp --qf "%{VERSION}" /dist/*.rpm)"
               done
+              /usr/bin/gateway -h 2>&1 | grep -F /etc/ocipkg/gateway.yaml
+              test -s /etc/ocipkg/auto-index.example.yaml
+              test -s /etc/ocipkg/snapshot.example.yaml
+              test -s /etc/ocipkg/gateway.env.example
+              test ! -e /etc/ocipkg/gateway.yaml
+              getent passwd ocipkg
+              systemctl --root=/ is-enabled --quiet ocipkg-gateway.service
+              systemd-analyze verify /usr/lib/systemd/system/ocipkg-gateway.service
           '
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v7

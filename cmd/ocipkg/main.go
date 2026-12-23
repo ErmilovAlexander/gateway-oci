@@ -37,7 +37,7 @@ func run(ctx context.Context) error {
 	}
 	action := os.Args[1]
 	flags := flag.NewFlagSet(action, flag.ContinueOnError)
-	filename := flags.String("config", "config.yaml", "YAML configuration")
+	filename := flags.String("config", config.DefaultPath, "YAML configuration")
 	name := flags.String("repo", "", "logical repository name from configuration")
 	dir := flags.String("dir", "", "path to a signed repository tree")
 	if err := flags.Parse(os.Args[2:]); err != nil {

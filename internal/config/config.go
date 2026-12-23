@@ -11,6 +11,8 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+const DefaultPath = "/etc/ocipkg/gateway.yaml"
+
 type Config struct {
 	Server       Server                `yaml:"server"`
 	Registries   map[string]Registry   `yaml:"registries"`

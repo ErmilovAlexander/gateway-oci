@@ -33,7 +33,37 @@ bin/gateway -config config.local.yaml
 
 [Build Linux packages](https://github.com/ErmilovAlexander/gateway-oci/actions/workflows/build.yml) собирает пакеты при push в рабочие ветки и при push релизных тегов. Ветка `main` исключена из сборки. В разделе **Artifacts** успешного запуска доступен архив `gateway-oci-linux-amd64` с файлами `gateway`, `ocipkg`, DEB, RPM и `SHA256SUMS`. Обычные сборки используют номер запуска Actions в версии пакета. Push тега вида `v1.0.0` задаёт версию пакетов из тега и публикует эти файлы в [GitHub Releases](https://github.com/ErmilovAlexander/gateway-oci/releases) после проверки установки. Проверьте скачанные файлы командой `sha256sum -c SHA256SUMS`. Для запуска бинарников напрямую выполните `chmod +x gateway ocipkg`.
 
-На Debian или Ubuntu установите пакет через `sudo apt install ./oci-package-gateway_*_amd64.deb`. На Rocky Linux или другом совместимом дистрибутиве используйте `sudo dnf install ./oci-package-gateway-*.x86_64.rpm`. Оба пакета устанавливают `/usr/bin/gateway`, `/usr/bin/ocipkg` и пример конфигурации в `/usr/share/doc/oci-package-gateway/`. Создайте рабочую конфигурацию из примера и передайте её через `gateway -config /путь/к/config.yaml`.
+## Установка и запуск сервиса
+
+На Debian или Ubuntu установите пакет через `sudo apt install ./oci-package-gateway_*_amd64.deb`. На Rocky Linux используйте `sudo dnf install ./oci-package-gateway-*.x86_64.rpm`. Начиная с версии 1.0.2, оба пакета устанавливают `ocipkg-gateway.service` и создают системного пользователя `ocipkg`. По умолчанию сервис включается в автозапуск. systemd пропускает запуск, пока `/etc/ocipkg/gateway.yaml` отсутствует или пуст.
+
+Для автоиндексации на новом хосте создайте рабочий конфиг и файл окружения из примеров.
+
+```bash
+sudo install -m 0640 -o root -g ocipkg /etc/ocipkg/auto-index.example.yaml /etc/ocipkg/gateway.yaml
+sudo install -m 0600 /etc/ocipkg/gateway.env.example /etc/ocipkg/gateway.env
+sudoedit /etc/ocipkg/gateway.yaml /etc/ocipkg/gateway.env
+```
+
+Для готовых снимков используйте `/etc/ocipkg/snapshot.example.yaml`. В YAML укажите адрес Harbor, OCI-пути и CA при необходимости. В `gateway.env` задайте `HARBOR_USERNAME` и `HARBOR_PASSWORD` для учётной записи с правом Pull. Если репозиторий использует Basic, добавьте его пароль в этот же файл. Файл читает systemd с правами root. TLS-ключ, если он задан в YAML, должен быть доступен пользователю `ocipkg`.
+
+В режиме `autoIndex` задайте `signingKey` отпечатком ключа из `/var/lib/ocipkg/gnupg`. Существующий ключ перенесите в этот каталог, чтобы клиенты продолжили доверять каталогу. Для нового стенда создайте ключ от имени сервиса и передайте его публичную часть клиентам.
+
+```bash
+sudo -u ocipkg gpg --homedir /var/lib/ocipkg/gnupg --batch --passphrase '' \
+  --quick-generate-key 'OCI Package Gateway' rsa3072 sign 0
+sudo -u ocipkg gpg --homedir /var/lib/ocipkg/gnupg --fingerprint --list-secret-keys
+```
+
+```bash
+sudo systemctl enable --now ocipkg-gateway.service
+sudo systemctl status ocipkg-gateway.service
+curl -fsS http://127.0.0.1:8080/readyz
+```
+
+Команды `gateway` и `ocipkg` без флага `-config` используют `/etc/ocipkg/gateway.yaml`. После изменения настроек выполните `sudo systemctl restart ocipkg-gateway`. Журнал доступен через `sudo journalctl -u ocipkg-gateway -f`.
+
+Если сервис ранее создавали вручную в `/etc/systemd/system/ocipkg-gateway.service`, systemd использует этот файл в первую очередь. После переноса конфига, ключа и сертификата сохраните ручной юнит под другим именем и переключитесь на пакетный через `sudo systemctl daemon-reload`, `sudo systemctl reenable ocipkg-gateway` и `sudo systemctl restart ocipkg-gateway`.
 
 ## Подготовка дерева репозитория
 
