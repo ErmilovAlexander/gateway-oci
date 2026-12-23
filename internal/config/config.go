@@ -12,6 +12,7 @@ import (
 )
 
 const DefaultPath = "/etc/ocipkg/gateway.yaml"
+const DefaultMaxFileBytes = 10 << 30
 
 type Config struct {
 	Server       Server                `yaml:"server"`
@@ -59,7 +60,7 @@ var repoName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
 func Load(filename string) (Config, error) {
 	cfg := Config{Server: Server{
-		Listen: "127.0.0.1:8080", MaxFileBytes: 10 << 30,
+		Listen: "127.0.0.1:8080", MaxFileBytes: DefaultMaxFileBytes,
 		ConcurrentDownloads: 4, DownloadTimeout: 15 * time.Minute,
 	}}
 	f, err := os.Open(filename)

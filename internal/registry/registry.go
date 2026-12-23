@@ -22,7 +22,21 @@ type Registry struct {
 }
 
 func New(cfg config.Registry) (*Registry, error) {
-	endpoint, err := url.Parse(cfg.Endpoint)
+	if (cfg.UsernameEnv == "") != (cfg.PasswordEnv == "") {
+		return nil, errors.New("registry usernameEnv and passwordEnv must be set together")
+	}
+	var username, password string
+	if cfg.UsernameEnv != "" {
+		username, password = os.Getenv(cfg.UsernameEnv), os.Getenv(cfg.PasswordEnv)
+		if username == "" || password == "" {
+			return nil, errors.New("registry credential environment variables must be nonempty")
+		}
+	}
+	return NewWithCredentials(cfg.Endpoint, cfg.CAFile, username, password)
+}
+
+func NewWithCredentials(address, caFile, username, password string) (*Registry, error) {
+	endpoint, err := url.Parse(address)
 	if err != nil || endpoint.Hostname() == "" || endpoint.User != nil ||
 		(endpoint.Path != "" && endpoint.Path != "/") || endpoint.RawQuery != "" ||
 		endpoint.ForceQuery || endpoint.Fragment != "" {
@@ -34,25 +48,17 @@ func New(cfg config.Registry) (*Registry, error) {
 			return nil, errors.New("registry endpoint requires HTTPS (HTTP is limited to loopback IPs for development)")
 		}
 	}
-	if (cfg.UsernameEnv == "") != (cfg.PasswordEnv == "") {
-		return nil, errors.New("registry usernameEnv and passwordEnv must be set together")
+	if (username == "") != (password == "") {
+		return nil, errors.New("registry requires both username and password when using credentials")
 	}
-	var credentials auth.Credential
-	if cfg.UsernameEnv != "" {
-		credentials.Username = os.Getenv(cfg.UsernameEnv)
-		credentials.Password = os.Getenv(cfg.PasswordEnv)
-		if credentials.Username == "" || credentials.Password == "" {
-			return nil, errors.New("registry credential environment variables must be nonempty")
-		}
-		if endpoint.Scheme != "https" {
-			return nil, errors.New("registry credentials require HTTPS")
-		}
+	if username != "" && endpoint.Scheme != "https" {
+		return nil, errors.New("registry credentials require HTTPS")
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.DisableCompression = true
 	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
-	if cfg.CAFile != "" {
-		pem, err := os.ReadFile(cfg.CAFile)
+	if caFile != "" {
+		pem, err := os.ReadFile(caFile)
 		if err != nil {
 			return nil, fmt.Errorf("read registry CA: %w", err)
 		}
@@ -76,7 +82,7 @@ func New(cfg config.Registry) (*Registry, error) {
 			return nil
 		}},
 		Cache:      auth.NewCache(),
-		Credential: auth.StaticCredential(endpoint.Host, credentials),
+		Credential: auth.StaticCredential(endpoint.Host, auth.Credential{Username: username, Password: password}),
 	}
 	return &Registry{endpoint: endpoint, client: client}, nil
 }

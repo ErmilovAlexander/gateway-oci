@@ -78,10 +78,10 @@ curl -fsS http://127.0.0.1:8080/readyz
 
 На хосте Gateway нужны `gpg`, ключ подписи индекса в указанном `gpgHome` и права Pull в Harbor. Передайте клиентам публичный ключ подписи индекса. Для публикации DEB установите `apt-ftparchive` из пакета `apt-utils`. Для публикации RPM установите `createrepo_c` и `rpmkeys` и импортируйте доверенные ключи поставщиков RPM в RPM keyring издателя. Издатель проверяет исходную подпись RPM. На клиентах DNF проверяет подпись индекса и подписи устанавливаемых RPM.
 
-Издатель загружает оригинальные пакеты командой `ocipkg push` с правами Pull и Push. При загрузке нескольких файлов укажите их списком. Пример использует одну конфигурацию, а переменные окружения у издателя и у Gateway содержат данные разных роботов.
+Издатель загружает оригинальные пакеты командой `ocipkg push` с правами Pull и Push. Укажите каталог через `-dir`, список путей или оба источника. Gateway и издатель используют отдельные учётные записи. [Подготовка пакетов и публикация через аргументы, окружение и YAML](docs/PUBLISHING.md)
 
 ```sh
-ocipkg push -config config.local.yaml -repo rocky ./packages/*.rpm
+ocipkg push -config config.local.yaml -repo rocky -dir ./packages/rpm
 ocipkg push -config config.local.yaml -repo debian ./packages/*.deb
 gateway -config config.local.yaml
 ```

@@ -11,7 +11,6 @@ import (
 	"syscall"
 
 	"ocipkg.local/gateway/internal/config"
-	"ocipkg.local/gateway/internal/packageoci"
 	"ocipkg.local/gateway/internal/registry"
 	"ocipkg.local/gateway/internal/snapshot"
 )
@@ -25,29 +24,40 @@ func main() {
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	if err := run(ctx); err != nil {
+	if err := run(ctx); err != nil && !errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
 func run(ctx context.Context) error {
-	if len(os.Args) < 2 || (os.Args[1] != "publish" && os.Args[1] != "push") {
-		return errors.New("usage: ocipkg publish -repo NAME -dir SIGNED_REPOSITORY or ocipkg push -repo NAME PACKAGE...")
+	const usage = "Usage\n  ocipkg push [options] [-dir DIRECTORY] [PACKAGE...]\n  ocipkg publish -repo NAME -dir SIGNED_REPOSITORY\n\nRun ocipkg push --help for Harbor connection options."
+	if len(os.Args) < 2 {
+		return errors.New(usage)
 	}
-	action := os.Args[1]
-	flags := flag.NewFlagSet(action, flag.ContinueOnError)
+	switch os.Args[1] {
+	case "push":
+		return push(ctx, os.Args[2:], os.Stdout)
+	case "publish":
+		return publishSnapshot(ctx, os.Args[2:])
+	case "help", "-h", "--help":
+		fmt.Println(usage)
+		return nil
+	default:
+		return errors.New(usage)
+	}
+}
+
+func publishSnapshot(ctx context.Context, args []string) error {
+	flags := flag.NewFlagSet("publish", flag.ContinueOnError)
 	filename := flags.String("config", config.DefaultPath, "YAML configuration")
 	name := flags.String("repo", "", "logical repository name from configuration")
 	dir := flags.String("dir", "", "path to a signed repository tree")
-	if err := flags.Parse(os.Args[2:]); err != nil {
+	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if action == "publish" && (*name == "" || *dir == "" || flags.NArg() != 0) {
+	if *name == "" || *dir == "" || flags.NArg() != 0 {
 		return errors.New("publish requires -repo and -dir")
-	}
-	if action == "push" && (*name == "" || *dir != "" || flags.NArg() == 0) {
-		return errors.New("push requires -repo and one or more package files")
 	}
 	cfg, err := config.Load(*filename)
 	if err != nil {
@@ -65,22 +75,9 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	encoder := json.NewEncoder(os.Stdout)
-	if action == "push" {
-		for _, file := range flags.Args() {
-			result, err := packageoci.Publish(ctx, remote, file, repo.Format, cfg.Server.MaxFileBytes)
-			if err != nil {
-				return fmt.Errorf("push %q: %w", file, err)
-			}
-			if err := encoder.Encode(result); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
 	result, err := snapshot.Publish(ctx, remote, *dir, repo.Format, cfg.Server.MaxFileBytes)
 	if err != nil {
 		return err
 	}
-	return encoder.Encode(result)
+	return json.NewEncoder(os.Stdout).Encode(result)
 }

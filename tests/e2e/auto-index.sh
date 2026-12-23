@@ -70,10 +70,13 @@ if gzip -dc /tmp/original.gz | grep -q '^Package: ocipkg-smoke-deb$'; then
     exit 1
 fi
 
-/work/ocipkg-linux push -config /fixtures/auto.yaml -repo debian \
+/work/ocipkg-linux push -harbor http://127.0.0.1:5000 -oci-path smoke/auto-debian \
     /fixtures/deb/pool/main/ocipkg-smoke-deb_1.0-1_all.deb
 rpm_file=/fixtures/rpm/el9/x86_64/Packages/ocipkg-smoke-rpm-1.0-1.noarch.rpm
-/work/ocipkg-linux push -config /fixtures/auto.yaml -repo rocky "$rpm_file"
+new_packages=$(mktemp -d)
+cp "$rpm_file" "$new_packages/"
+HARBOR_ENDPOINT=http://127.0.0.1:5000 HARBOR_OCI_PATH=smoke/auto-rocky \
+    /work/ocipkg-linux push -dir "$new_packages" "$rpm_file"
 rpm_digest=$(sha256sum < "$rpm_file" | cut -d ' ' -f 1)
 rpm_url="https://127.0.0.1:8080/rpm/rocky/el9/x86_64/Packages/$rpm_digest/$(basename "$rpm_file")"
 
